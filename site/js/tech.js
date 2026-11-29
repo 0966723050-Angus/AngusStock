@@ -46,16 +46,16 @@
       const sig = TA.ema(dif, n);
       return { dif, sig, hist: dif.map((x, i) => x - sig[i]) };
     },
-    // KD：RSV 9 日，K、D 以 1/3 平滑，起始 50；J = 3K − 2D
-    kd(h, l, c, n = 9) {
+    // KD：RSV n 日；K = 前K×(kn−1)/kn + RSV/kn、D = 前D×(dn−1)/dn + K/dn（預設 9／3／3，即 1/3 與 2/3 加權），起始 50；J = 3K − 2D
+    kd(h, l, c, n = 9, kn = 3, dn = 3) {
       let K = 50, D = 50;
       const k = [], d = [], j = [];
       for (let i = 0; i < c.length; i++) {
         if (i >= n - 1) {
           const hh = Math.max(...h.slice(i - n + 1, i + 1)), ll = Math.min(...l.slice(i - n + 1, i + 1));
           const rsv = hh > ll ? ((c[i] - ll) / (hh - ll)) * 100 : 50;
-          K = (K * 2) / 3 + rsv / 3;
-          D = (D * 2) / 3 + K / 3;
+          K = (K * (kn - 1)) / kn + rsv / kn;
+          D = (D * (dn - 1)) / dn + K / dn;
         }
         k.push(K); d.push(D); j.push(3 * K - 2 * D);
       }
@@ -100,14 +100,14 @@
   const IND_KEY = "angus.ta.ind";
   const IND_DEF = {
     macd: { fast: 12, slow: 26, sig: 9 },
-    kd: { n: 9, hi: 80, lo: 20 },
+    kd: { n: 9, k: 3, d: 3, hi: 80, lo: 20 },
     rsi: { fast: 6, slow: 12, hi: 70, lo: 30 },
     dma: { n: 20, shift: 5, ama: 5 },
     eray: { n: 13 },
   };
   const IND_FORM = {
     macd: { title: "MACD 參數", fields: [["fast", "快線 EMA 週期", 2, 100], ["slow", "慢線 EMA 週期", 3, 200], ["sig", "訊號線（MACD-慢）週期", 2, 100]] },
-    kd: { title: "KD 參數", fields: [["n", "RSV 週期", 2, 100], ["hi", "上限（紅色虛線）", 1, 99], ["lo", "下限（紅色虛線）", 1, 99]] },
+    kd: { title: "KD 參數", fields: [["n", "RSV 天數", 2, 100], ["k", "K 值平滑參數（RSV 以 1/k 加權）", 1, 20], ["d", "D 值平滑參數（K 以 1/d 加權）", 1, 20], ["hi", "上限（紅色虛線）", 1, 99], ["lo", "下限（紅色虛線）", 1, 99]] },
     rsi: { title: "RSI 參數", fields: [["fast", "RSI-快 週期", 2, 100], ["slow", "RSI-慢 週期", 2, 100], ["hi", "上限（紅色虛線）", 1, 99], ["lo", "下限（紅色虛線）", 1, 99]] },
     dma: { title: "DMA 參數", fields: [["n", "均線（SMA）週期", 2, 200], ["shift", "向後位移根數", 0, 50], ["ama", "AMA 平均週期", 1, 50]] },
     eray: { title: "E-Ray 參數", fields: [["n", "EMA 週期", 2, 100]] },
@@ -136,7 +136,7 @@
       d, o, h, l, c, v, chg: rows.map((r) => (r[6] == null ? null : r[6])),
       ma5: TA.sma(c, 5), ma10: TA.sma(c, 10), ma20, ma50: TA.sma(c, 50), ma100: TA.sma(c, 100), dma, ama, amaMa5,
       vma5: TA.sma(v, 5), e12: TA.ema(c, P.macd.fast), e26: TA.ema(c, P.macd.slow), e13,
-      boll: TA.boll(c), macd: TA.macd(c, P.macd.fast, P.macd.slow, P.macd.sig), kd: TA.kd(h, l, c, P.kd.n), rsi6: TA.rsi(c, P.rsi.fast), rsi12: TA.rsi(c, P.rsi.slow),
+      boll: TA.boll(c), macd: TA.macd(c, P.macd.fast, P.macd.slow, P.macd.sig), kd: TA.kd(h, l, c, P.kd.n, P.kd.k, P.kd.d), rsi6: TA.rsi(c, P.rsi.fast), rsi12: TA.rsi(c, P.rsi.slow),
       sarUp: s.sar.map((x, i) => (s.up[i] ? x : null)), sarDn: s.sar.map((x, i) => (s.up[i] === false ? x : null)),
       bull: h.map((x, i) => x - e13[i]), bear: l.map((x, i) => x - e13[i]),
     };
@@ -621,7 +621,7 @@
           <button type="button" class="fib-btn fib-gear bias-gear" aria-label="乖離率範圍設定" title="正負範圍設定">⚙</button></span></div>
           <div class="ta-info" data-id="taBias"></div><div class="chart ta-sub" id="taBias"></div></article>
       </div>
-      <p class="muted small note">K 線可切換日K／週K／月K（週 K 以週一起算，各根日期為該期最後交易日；所有指標依所選週期計算，52 週最高／最低一律以日 K 計算）。日 K 預設顯示近 3 個月（手機）／半年（電腦）；點選圖表可在上方資訊列查看該日數值，可用 ＋／－ 或下方拖曳條調整區間（所有圖表同步）。布林 20 日 ±2 標準差；MACD、KD、RSI、DMA、E-Ray 可按各圖右上 ⚙ 設定參數（預設 MACD 12／26／9、KD 9 日（上下限 80／20）、RSI 6／12 日（上下限 70／30）、DMA 為 SMA20 向後位移 5 日、AMA 5 日平均、E-Ray EMA13）；AMA = 收盤 − DMA；E-Ray 為 Elder Ray（最高／最低價 − EMA）；乖離率 =（收盤 − 均線）÷ 均線 × 100%，可選 5／20／50 均線，虛線為設定的正負範圍。</p>`;
+      <p class="muted small note">K 線可切換日K／週K／月K（週 K 以週一起算，各根日期為該期最後交易日；所有指標依所選週期計算，52 週最高／最低一律以日 K 計算）。日 K 預設顯示近 3 個月（手機）／半年（電腦）；點選圖表可在上方資訊列查看該日數值，可用 ＋／－ 或下方拖曳條調整區間（所有圖表同步）。布林 20 日 ±2 標準差；MACD、KD、RSI、DMA、E-Ray 可按各圖右上 ⚙ 設定參數（預設 MACD 12／26／9、KD 9／3／3（RSV 天數／K 平滑／D 平滑，上下限 80／20）、RSI 6／12 日（上下限 70／30）、DMA 為 SMA20 向後位移 5 日、AMA 5 日平均、E-Ray EMA13）；AMA = 收盤 − DMA；E-Ray 為 Elder Ray（最高／最低價 − EMA）；乖離率 =（收盤 − 均線）÷ 均線 × 100%，可選 5／20／50 均線，虛線為設定的正負範圍。</p>`;
 
     const kEl = view.querySelector("#taK");
     // 斐波那契：mode 0＝一般、1＝等待點選起點、2＝等待點選終點
