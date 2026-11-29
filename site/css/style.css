@@ -954,3 +954,6 @@ body { background: transparent; }
 /* 編輯面板：清單很長時「＋ 新增」按鈕固定在畫面下方，不需捲到底 */
 .sheet-body:has(> .add-wrap) { padding-bottom: 0; }
 .sheet-body > .add-wrap { position: sticky; bottom: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
+
+/* 技術分析：指標參數設定按鈕（標題右側） */
+.ind-gear { margin-left: auto; }

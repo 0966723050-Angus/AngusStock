@@ -40,10 +40,10 @@
       }
       return { mid, sd, up: mid.map((m, i) => (m == null ? null : m + k * sd[i])), lo: mid.map((m, i) => (m == null ? null : m - k * sd[i])) };
     },
-    macd(c) {
-      const e12 = TA.ema(c, 12), e26 = TA.ema(c, 26);
+    macd(c, fast = 12, slow = 26, n = 9) {
+      const e12 = TA.ema(c, fast), e26 = TA.ema(c, slow);
       const dif = e12.map((x, i) => x - e26[i]);
-      const sig = TA.ema(dif, 9);
+      const sig = TA.ema(dif, n);
       return { dif, sig, hist: dif.map((x, i) => x - sig[i]) };
     },
     // KD：RSV 9 日，K、D 以 1/3 平滑，起始 50；J = 3K − 2D
@@ -95,21 +95,48 @@
     },
   };
 
-  function compute(rows) {
+  // ------------------------------------------------------------ 指標參數（MACD／KD／RSI／DMA／E-Ray）
+  // localStorage "angus.ta.ind"；hi／lo 為 KD、RSI 圖上紅色虛線的上下限
+  const IND_KEY = "angus.ta.ind";
+  const IND_DEF = {
+    macd: { fast: 12, slow: 26, sig: 9 },
+    kd: { n: 9, hi: 80, lo: 20 },
+    rsi: { fast: 6, slow: 12, hi: 70, lo: 30 },
+    dma: { n: 20, shift: 5, ama: 5 },
+    eray: { n: 13 },
+  };
+  const IND_FORM = {
+    macd: { title: "MACD 參數", fields: [["fast", "快線 EMA 週期", 2, 100], ["slow", "慢線 EMA 週期", 3, 200], ["sig", "訊號線（MACD-慢）週期", 2, 100]] },
+    kd: { title: "KD 參數", fields: [["n", "RSV 週期", 2, 100], ["hi", "上限（紅色虛線）", 1, 99], ["lo", "下限（紅色虛線）", 1, 99]] },
+    rsi: { title: "RSI 參數", fields: [["fast", "RSI-快 週期", 2, 100], ["slow", "RSI-慢 週期", 2, 100], ["hi", "上限（紅色虛線）", 1, 99], ["lo", "下限（紅色虛線）", 1, 99]] },
+    dma: { title: "DMA 參數", fields: [["n", "均線（SMA）週期", 2, 200], ["shift", "向後位移根數", 0, 50], ["ama", "AMA 平均週期", 1, 50]] },
+    eray: { title: "E-Ray 參數", fields: [["n", "EMA 週期", 2, 100]] },
+  };
+  function indLoad() {
+    let v = {};
+    try { v = JSON.parse(localStorage.getItem(IND_KEY) || "{}"); } catch (e) { /* ignore */ }
+    const out = {};
+    for (const k of Object.keys(IND_DEF)) out[k] = { ...IND_DEF[k], ...(v[k] || {}) };
+    return out;
+  }
+  const indSave = (v) => { try { localStorage.setItem(IND_KEY, JSON.stringify(v)); } catch (e) { /* ignore */ } };
+
+  function compute(rows, P = indLoad()) {
     const d = rows.map((r) => r[0]), o = rows.map((r) => r[1]), h = rows.map((r) => r[2]),
       l = rows.map((r) => r[3]), c = rows.map((r) => r[4]), v = rows.map((r) => r[5]);
-    const e13 = TA.ema(c, 13);
+    const e13 = TA.ema(c, P.eray.n);
     const s = TA.sar(h, l, c);
-    // DMA：SMA20 向後位移 5 日；AMA = 收盤 − DMA；另計 AMA 的 5 日平均
-    const ma20 = TA.sma(c, 20);
-    const dma = c.map((_, i) => (i >= 5 ? ma20[i - 5] : null));
+    // DMA：SMA（預設 20）向後位移（預設 5）根；AMA = 收盤 − DMA；另計 AMA 的平均（預設 5）
+    const ma20 = TA.sma(c, 20), dmaMa = TA.sma(c, P.dma.n), sh = P.dma.shift, m = P.dma.ama;
+    const dma = c.map((_, i) => (i >= sh ? dmaMa[i - sh] : null));
     const ama = c.map((x, i) => (dma[i] == null ? null : x - dma[i]));
-    const amaMa5 = ama.map((_, i) => (i >= 4 && ama.slice(i - 4, i + 1).every((x) => x != null) ? ama.slice(i - 4, i + 1).reduce((a, b) => a + b, 0) / 5 : null));
+    const amaMa5 = ama.map((_, i) => (i >= m - 1 && ama.slice(i - m + 1, i + 1).every((x) => x != null) ? ama.slice(i - m + 1, i + 1).reduce((a, b) => a + b, 0) / m : null));
     return {
+      P,
       d, o, h, l, c, v, chg: rows.map((r) => (r[6] == null ? null : r[6])),
       ma5: TA.sma(c, 5), ma10: TA.sma(c, 10), ma20, ma50: TA.sma(c, 50), ma100: TA.sma(c, 100), dma, ama, amaMa5,
-      vma5: TA.sma(v, 5), e12: TA.ema(c, 12), e26: TA.ema(c, 26), e13,
-      boll: TA.boll(c), macd: TA.macd(c), kd: TA.kd(h, l, c), rsi6: TA.rsi(c, 6), rsi12: TA.rsi(c, 12),
+      vma5: TA.sma(v, 5), e12: TA.ema(c, P.macd.fast), e26: TA.ema(c, P.macd.slow), e13,
+      boll: TA.boll(c), macd: TA.macd(c, P.macd.fast, P.macd.slow, P.macd.sig), kd: TA.kd(h, l, c, P.kd.n), rsi6: TA.rsi(c, P.rsi.fast), rsi12: TA.rsi(c, P.rsi.slow),
       sarUp: s.sar.map((x, i) => (s.up[i] ? x : null)), sarDn: s.sar.map((x, i) => (s.up[i] === false ? x : null)),
       bull: h.map((x, i) => x - e13[i]), bear: l.map((x, i) => x - e13[i]),
     };
@@ -446,9 +473,9 @@
           ${sorted([item(t.c[i], "股價", "p0"), item(t.ma5[i], "SMA5", "s5"), item(t.ma10[i], "SMA10", "s10"),
                     item(t.ma20[i], "SMA20", "s20"), item(t.ma50[i], "SMA50", "s60"), item(t.ma100[i], "SMA100", "s120")])}
           ${r("Vol-MA5", "v5", fmt(t.vma5[i], 0))}
-          ${r("EMA12", "e1", fmt(t.e12[i]))}
-          ${r("EMA26", "e1", fmt(t.e26[i]))}
-          ${r("EMA13", "e1", fmt(t.e13[i]))}
+          ${r(`EMA${t.P.macd.fast}`, "e1", fmt(t.e12[i]))}
+          ${r(`EMA${t.P.macd.slow}`, "e1", fmt(t.e26[i]))}
+          ${r(`EMA${t.P.eray.n}`, "e1", fmt(t.e13[i]))}
           <tr class="gap"><td colspan="3"></td></tr>
           ${sorted([item(b.up[i], "上布林", "b1"), item(t.c[i], "股價", "p0", posTxt), item(b.mid[i], "中線", "b2"), item(b.lo[i], "下布林", "b1")])}
           ${r("標準差", "b3", fmt(b.sd[i]))}
@@ -587,14 +614,14 @@
         </article>
       </div>
       <div class="ta-subs">
-        ${[["MACD", "taMacd"], ["KD", "taKd"], ["J", "taJ"], ["RSI", "taRsi"], ["DMA", "taDma"], ["E-Ray Index", "taEray"]].map(([n, id]) => `
-          <article class="card"><div class="chart-title"><span class="tag t1">${n}</span></div><div class="ta-info" data-id="${id}"></div><div class="chart ta-sub" id="${id}"></div></article>`).join("")}
+        ${[["MACD", "taMacd", "macd"], ["KD", "taKd", "kd"], ["J", "taJ"], ["RSI", "taRsi", "rsi"], ["DMA", "taDma", "dma"], ["E-Ray Index", "taEray", "eray"]].map(([n, id, k]) => `
+          <article class="card"><div class="chart-title"><span class="tag t1">${n}</span>${k ? `<button type="button" class="fib-btn fib-gear ind-gear" data-ind="${k}" aria-label="${n} 參數設定" title="參數設定">⚙</button>` : ""}</div><div class="ta-info" data-id="${id}"></div><div class="chart ta-sub" id="${id}"></div></article>`).join("")}
         <article class="card"><div class="chart-title"><span class="tag t1">乖離率</span>
           <span class="bias-tools"><span class="seg bias-ma" role="group" aria-label="乖離率均線">${BIAS_MA.map((n) => `<button type="button" data-ma="${n}" aria-pressed="${n === biasCfg.ma}">${n}${perUnit(t)}</button>`).join("")}</span>
           <button type="button" class="fib-btn fib-gear bias-gear" aria-label="乖離率範圍設定" title="正負範圍設定">⚙</button></span></div>
           <div class="ta-info" data-id="taBias"></div><div class="chart ta-sub" id="taBias"></div></article>
       </div>
-      <p class="muted small note">K 線可切換日K／週K／月K（週 K 以週一起算，各根日期為該期最後交易日；所有指標依所選週期計算，52 週最高／最低一律以日 K 計算）。日 K 預設顯示近 3 個月（手機）／半年（電腦）；點選圖表可在上方資訊列查看該日數值，可用 ＋／－ 或下方拖曳條調整區間（所有圖表同步）。EMA 週期 13；布林 20 日 ±2 標準差；KD 9 日；RSI 6／12 日；DMA 為 SMA20 向後位移 5 日，AMA = 收盤 − DMA；E-Ray 為 Elder Ray（最高／最低價 − EMA13）；乖離率 =（收盤 − 均線）÷ 均線 × 100%，可選 5／20／50 均線，虛線為設定的正負範圍。</p>`;
+      <p class="muted small note">K 線可切換日K／週K／月K（週 K 以週一起算，各根日期為該期最後交易日；所有指標依所選週期計算，52 週最高／最低一律以日 K 計算）。日 K 預設顯示近 3 個月（手機）／半年（電腦）；點選圖表可在上方資訊列查看該日數值，可用 ＋／－ 或下方拖曳條調整區間（所有圖表同步）。布林 20 日 ±2 標準差；MACD、KD、RSI、DMA、E-Ray 可按各圖右上 ⚙ 設定參數（預設 MACD 12／26／9、KD 9 日（上下限 80／20）、RSI 6／12 日（上下限 70／30）、DMA 為 SMA20 向後位移 5 日、AMA 5 日平均、E-Ray EMA13）；AMA = 收盤 − DMA；E-Ray 為 Elder Ray（最高／最低價 − EMA）；乖離率 =（收盤 − 均線）÷ 均線 × 100%，可選 5／20／50 均線，虛線為設定的正負範圍。</p>`;
 
     const kEl = view.querySelector("#taK");
     // 斐波那契：mode 0＝一般、1＝等待點選起點、2＝等待點選終點
@@ -647,7 +674,7 @@
       charts.push(subChart(view.querySelector("#taKd"), t, span, (P) => ({
         legend: true, yAxis: { min: 0, max: 100, scale: false },
         series: [line("K-快", t.kd.k, "#1f3fe0"), line("D-慢", t.kd.d, "#f5b800")],
-        marks: [hline(80, "#e02020"), hline(20, "#e02020")],
+        marks: [hline(t.P.kd.hi, "#e02020"), hline(t.P.kd.lo, "#e02020")],
       })));
       charts.push(subChart(view.querySelector("#taJ"), t, span, () => ({
         series: [line("J", t.kd.j, "#ff3fa0")], marks: [hline(0, "#1f3fe0")],
@@ -655,12 +682,12 @@
       charts.push(subChart(view.querySelector("#taRsi"), t, span, () => ({
         legend: true, yAxis: { min: 0, max: 100, scale: false },
         series: [
-          line("RSI-快(6)", t.rsi6, "#1f1fe0", { markArea: { silent: true, data: [
+          line(`RSI-快(${t.P.rsi.fast})`, t.rsi6, "#1f1fe0", { markArea: { silent: true, data: [
             [{ yAxis: 50, itemStyle: { color: "rgba(255,105,180,.15)" } }, { yAxis: 80 }],
             [{ yAxis: 20, itemStyle: { color: "rgba(50,205,50,.13)" } }, { yAxis: 50 }]] } }),
-          line("RSI-慢(12)", t.rsi12, "#f5a000"),
+          line(`RSI-慢(${t.P.rsi.slow})`, t.rsi12, "#f5a000"),
         ],
-        marks: [hline(70, "#e02020"), hline(50, "#1f3fe0"), hline(30, "#d05050")],
+        marks: [hline(t.P.rsi.hi, "#e02020"), hline(50, "#1f3fe0"), hline(t.P.rsi.lo, "#e02020")],
       })));
       charts.push(subChart(view.querySelector("#taDma"), t, span, (P) => ({
         legend: true,
@@ -669,7 +696,7 @@
           { name: "AMA", type: "bar", yAxisIndex: 1, barWidth: "70%", barMaxWidth: 16, itemStyle: { color: "#ff2020" }, data: t.ama.map((v) => (v == null ? null : { value: v, itemStyle: { color: v >= 0 ? "#ff2020" : "#18e018" } })) },
           line("DMA", t.dma, "#f5b800", { lineStyle: { width: 1.4 } }),
           line("股價", t.c, "#a0309a", { lineStyle: { width: 1.4 } }),
-          line("AMA 5日均", t.amaMa5, "#1f3fe0", { yAxisIndex: 1, lineStyle: { type: "dotted", width: 1.6 } }),
+          line(`AMA ${t.P.dma.ama}${perUnit(t)}均`, t.amaMa5, "#1f3fe0", { yAxisIndex: 1, lineStyle: { type: "dotted", width: 1.6 } }),
         ],
       })));
       charts.push(subChart(view.querySelector("#taEray"), t, span, (P) => ({
@@ -742,6 +769,45 @@
       view.querySelectorAll(".bias-ma button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ma === n)));
       redrawBias();
     });
+    // 指標參數設定：儲存後整頁依新參數重算
+    view.querySelectorAll(".ind-gear").forEach((btn) => btn.addEventListener("click", () => {
+      const key = btn.dataset.ind, F = IND_FORM[key], cur = indLoad()[key];
+      const el = document.createElement("div");
+      el.className = "sheet";
+      el.innerHTML = `
+        <header class="sheet-head">
+          <button type="button" class="sheet-btn" data-act="cancel">取消</button>
+          <h2>${F.title}</h2>
+          <button type="button" class="sheet-btn strong" data-act="save">儲存</button>
+        </header>
+        <div class="sheet-body"><form class="lg-form" autocomplete="off">
+          ${F.fields.map(([f, label, mn, mx]) => `<label>${label}<input name="${f}" type="number" inputmode="numeric" step="1" min="${mn}" max="${mx}" value="${cur[f]}"></label>`).join("")}
+          <button type="button" class="btn-ghost" data-act="reset">恢復預設（${F.fields.map(([f]) => IND_DEF[key][f]).join("／")}）</button>
+        </form></div>`;
+      document.body.appendChild(el);
+      document.body.classList.add("no-scroll");
+      const close = () => { el.remove(); if (!document.querySelector(".sheet")) document.body.classList.remove("no-scroll"); };
+      el.addEventListener("click", (ev) => {
+        const a = ev.target.closest("[data-act]")?.dataset.act;
+        if (a === "cancel") close();
+        if (a === "reset") F.fields.forEach(([f]) => { el.querySelector(`[name=${f}]`).value = IND_DEF[key][f]; });
+        if (a === "save") {
+          const v = {};
+          for (const [f, label, mn, mx] of F.fields) {
+            const x = Number(el.querySelector(`[name=${f}]`).value);
+            if (!Number.isInteger(x) || x < mn || x > mx) { App.toast(`「${label}」請輸入 ${mn}～${mx} 的整數`); return; }
+            v[f] = x;
+          }
+          if (key === "macd" && v.fast >= v.slow) { App.toast("快線週期需小於慢線週期"); return; }
+          if ("hi" in v && v.lo >= v.hi) { App.toast("下限需小於上限"); return; }
+          const all = indLoad();
+          all[key] = v;
+          indSave(all);
+          close();
+          render(view, params);
+        }
+      });
+    }));
     view.querySelector(".bias-gear").addEventListener("click", () => {
       const el = document.createElement("div");
       el.className = "sheet";
