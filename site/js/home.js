@@ -134,7 +134,9 @@
       ],
       yAxis: [
         { type: "value", gridIndex: 0, position: "right", min: +(lo - pad).toFixed(2), max: +(hi + pad).toFixed(2), scale: true, splitNumber: 4,
-          axisLabel: { ...baseText(), formatter: (v) => fmt(v, v > 1000 ? 0 : 1) }, splitLine: { lineStyle: { color: css("--grid") } } },
+          // 昨收標籤放在右側刻度上：與昨收太接近的刻度數字隱藏，避免重疊
+          axisLabel: { ...baseText(), formatter: (v) => (prev != null && Math.abs(v - prev) < (hi - lo + 2 * pad) / 4 * 0.4 ? "" : fmt(v, v > 1000 ? 0 : 1)) },
+          splitLine: { lineStyle: { color: css("--grid") } } },
         { type: "value", gridIndex: 1, position: "right", splitNumber: 2, name: unit, nameTextStyle: baseText(), nameGap: 4,
           axisLabel: { ...baseText(), formatter: (v) => (v >= 10000 ? v / 10000 + "萬" : v) }, splitLine: { lineStyle: { color: css("--grid") } } },
       ],
@@ -145,7 +147,8 @@
           markLine: prev != null || jl ? {
             silent: true, symbol: "none", animation: false,
             data: [
-              ...(prev != null ? [{ yAxis: prev, label: { show: true, position: "insideStartTop", formatter: "昨收 " + fmt(prev), color: css("--prevline"), fontSize: 10 },
+              ...(prev != null ? [{ yAxis: prev, label: { show: true, position: "end", formatter: "昨收" + String.fromCharCode(10) + fmt(prev), color: css("--prevline"), fontSize: 10, lineHeight: 12, align: "left",
+                  backgroundColor: css("--surface"), padding: [1, 2] },
                 lineStyle: { color: css("--prevline"), type: "dashed", width: 1 } }] : []),
               ...(jl ? [{ yAxis: jl.price, label: { show: true, position: "insideEndTop", formatter: `判斷線 ${fmt(jl.price)}（${jl.time}）`, color: "#c99700", fontSize: 10, fontWeight: 600 },
                 lineStyle: { color: "#f5b800", type: "solid", width: 1.5 } }] : []),
