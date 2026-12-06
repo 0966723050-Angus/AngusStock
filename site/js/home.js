@@ -526,6 +526,72 @@
     if (t) t.textContent = "更新時間 " + (d.updated || "--");
   }
 
+  // ------------------------------------------------------------ 資金流向（各產業淨流入／流出）
+  // 每檔淨流入 = 成交金額 ×（外盤 − 內盤）÷（外盤 + 內盤）：外盤＝以委賣價成交（主動買）、內盤＝以委買價成交（主動賣）；
+  // 依產業別加總（億元）。資料取全部上市櫃普通股的 Yahoo 奇摩即時報價（經 Apps Script）
+  let flowCache = null;
+  async function fetchFlow() {
+    const db = await App.loadData("screen");
+    const list = Object.entries(db.rows).filter(([, r]) => r.i);
+    if (!list.length) return { empty: true };
+    const symOf = ([c, r]) => `${c}.${r.m === "otc" ? "TWO" : "TW"}`;
+    const groups = [];
+    for (let i = 0; i < list.length; i += 250) groups.push(list.slice(i, i + 250));
+    const res = await Promise.all(groups.map((g) => App.live({ t: "tw", s: g.map(symOf).join(",") }, 2).catch(() => ({ rows: [] }))));
+    const by = new Map(res.flatMap((j) => j.rows || []).map((r) => [r.c, r]));
+    const sum = new Map();
+    let at = "", n = 0;
+    for (const [c, r] of list) {
+      const q = by.get(c);
+      if (!q) continue;
+      const amt = numv(q.amt), inM = numv(q.inM), outM = numv(q.outM);
+      if (amt == null || inM == null || outM == null || !(inM + outM)) continue;
+      const net = (amt / 100) * ((outM - inM) / (inM + outM)), name = r.i;
+      const o = sum.get(name) || { name, net: 0, amt: 0, n: 0 };
+      o.net += net; o.amt += amt / 100; o.n++; n++;
+      sum.set(name, o);
+      const t = `${q.d || ""} ${q.t || ""}`.trim();
+      if (t > at) at = t;
+    }
+    return { rows: [...sum.values()].sort((a, b) => b.net - a.net), at, n, ts: Date.now() };
+  }
+  function flowHtml(f, all) {
+    if (!f) return '<div class="empty">資金流向讀取中…</div>';
+    if (f.empty) return '<div class="empty">尚無產業別資料，下次資料更新後即可顯示</div>';
+    if (f.error) return `<div class="empty">資金流向讀取失敗：${esc(f.error)}</div>`;
+    if (!f.rows.length) return '<div class="empty">尚無成交資料</div>';
+    const rows = all || f.rows.length <= 10 ? f.rows : [...f.rows.slice(0, 5), ...f.rows.slice(-5)];
+    const max = Math.max(...f.rows.map((r) => Math.abs(r.net))) || 1;
+    const day = f.at && f.at.length >= 8 ? `${+f.at.slice(4, 6)}/${+f.at.slice(6, 8)} ${f.at.slice(9, 14)}` : "";
+    return `
+      <div class="flow-list">${rows.map((r) => `
+        <div class="flow-row" title="成交金額 ${fmt(r.amt)} 億（${r.n} 檔）">
+          <span class="fn">${esc(r.name)}</span>
+          <span class="fbar"><i class="${r.net >= 0 ? "up" : "down"}" style="width:${(Math.abs(r.net) / max) * 100}%;${r.net >= 0 ? "left:50%" : "right:50%"}"></i></span>
+          <span class="fv ${cls(r.net)}">${sgn(r.net)}億</span>
+        </div>`).join("")}</div>
+      <div class="flow-foot"><span class="muted small">${day ? "資料時間 " + day + "｜" : ""}外盤 − 內盤成交金額，依產業別加總</span>
+        ${f.rows.length > 10 ? `<button type="button" class="flow-more">${all ? "只看前後 5 名" : `展開全部 ${f.rows.length} 個產業`}</button>` : ""}</div>`;
+  }
+  function bindFlow(view) {
+    const box = view.querySelector("#flowBox");
+    if (!box) return;
+    let all = false, busy = false;
+    const paint = () => { box.innerHTML = flowHtml(flowCache, all); };
+    box.addEventListener("click", (e) => { if (e.target.closest(".flow-more")) { all = !all; paint(); } });
+    paint();
+    const load = async () => {
+      if (busy || !view.isConnected) return;
+      busy = true;
+      try { flowCache = await fetchFlow(); } catch (e) { if (!flowCache) flowCache = { error: String(e.message || e) }; }
+      finally { busy = false; }
+      if (view.isConnected) paint();
+    };
+    // 開啟時讀取一次；交易時間內每 60 秒更新（畫面隱藏時暫停）
+    if (!flowCache || Date.now() - (flowCache.ts || 0) > 60000 || !flowCache.rows) load();
+    const timer = setInterval(() => { if (!view.isConnected) clearInterval(timer); else if (!document.hidden && App.marketOpen()) load(); }, 60000);
+  }
+
   // ------------------------------------------------------------ 頁面
   async function render(view) {
     disposeCharts();
@@ -548,6 +614,9 @@
         ${indexCard("加權指數", d.tse)}
         ${indexCard("櫃買指數", d.otc)}
       </div>
+
+      <div class="section-title"><h2>資金流向</h2><span class="muted small">各產業淨流入／流出（億元）</span></div>
+      <article class="card flow-card"><div id="flowBox"></div></article>
 
       <div class="section-title"><h2>三大法人買賣超統計</h2></div>
       <div class="grid-2 stack">
@@ -573,6 +642,7 @@
     view.addEventListener("keydown", (e) => { if (e.key === "Enter") openK(e.target.closest(".idx-open")); });
     drawIndexChart(view.querySelector('[data-chart="加權指數"]'), d.tse || {});
     drawIndexChart(view.querySelector('[data-chart="櫃買指數"]'), d.otc || {});
+    App.hasLive().then((ok) => { if (ok) bindFlow(view); else { const b = view.querySelector("#flowBox"); if (b) b.innerHTML = '<div class="empty">需要即時資料連線（Apps Script）</div>'; } });
     // 交易時間：開啟即以即時資料更新大盤，之後每 30 秒更新（離開本頁或畫面隱藏時暫停）
     if (await App.hasLive()) {
       let busy = false;

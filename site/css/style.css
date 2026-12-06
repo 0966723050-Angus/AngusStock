@@ -957,3 +957,17 @@ body { background: transparent; }
 
 /* 技術分析：指標參數設定按鈕（標題右側） */
 .ind-gear { margin-left: auto; }
+
+/* 首頁：資金流向（各產業淨流入／流出） */
+.flow-card { padding: 6px 14px 12px; }
+.flow-row { display: grid; grid-template-columns: 7.5em 1fr 5.6em; align-items: center; gap: 8px; min-height: 34px; border-bottom: 1px solid var(--border); }
+.flow-row:last-child { border-bottom: 0; }
+.flow-row .fn { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-row .fbar { position: relative; height: 16px; }
+.flow-row .fbar::before { content: ""; position: absolute; left: 50%; top: -9px; bottom: -9px; width: 1px; background: var(--border); }
+.flow-row .fbar i { position: absolute; top: 0; height: 100%; max-width: 50%; border-radius: 2px; }
+.flow-row .fbar i.up { background: #e02020; }
+.flow-row .fbar i.down { background: #2e9e48; }
+.flow-row .fv { text-align: right; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.flow-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.flow-more { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer; }

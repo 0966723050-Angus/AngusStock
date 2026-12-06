@@ -239,6 +239,10 @@ def build(key):
             if r[5] is not None and r[2] is not None:
                 series.setdefault(code, []).append([d, r[2], r[3], r[4], r[5], r[6], r[7], r[8]])
     ym = today[:7]
+    try:  # 產業別（資金流向用）：取基本面快取，沒有則略過
+        fund = json.loads((u.ROOT / "cache" / "fund.json").read_text("utf-8")).get("rows", {})
+    except Exception:  # noqa: BLE001
+        fund = {}
     db_rows = {}
     for code, rows in series.items():
         if not is_common(code, names[code][0]) or rows[-1][0] != today or len(rows) < 2:
@@ -247,6 +251,8 @@ def build(key):
         month = [r for r in rows if r[0].startswith(ym)]
         mo = [month[-1][4], max(r[2] for r in month), min(r[3] for r in month)] if month else None
         db_rows[code] = {"n": names[code][0], "m": names[code][1], "t": t, "y": y, "mo": mo}
+        if (fund.get(code) or {}).get("industry"):
+            db_rows[code]["i"] = fund[code]["industry"]
     db = {
         "updated": dt.datetime.now(u.TZ).strftime("%Y-%m-%d %H:%M"),
         "today": today, "yesterday": yday, "provisional": today in provisional,
