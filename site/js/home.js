@@ -72,6 +72,16 @@
     return best ? { time: best[0], price: best[1], val: best[2] } : null;
   }
 
+  // #rrggbb／rgb() 顏色加透明度
+  function withAlpha(c, a) {
+    c = String(c).trim();
+    let m = /^#([0-9a-f]{6})$/i.exec(c), r, g, b;
+    if (m) { const n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; }
+    else if ((m = /^#([0-9a-f]{3})$/i.exec(c))) { [r, g, b] = [...m[1]].map((x) => parseInt(x + x, 16)); }
+    else if ((m = /rgba?\(([^)]+)\)/.exec(c))) { [r, g, b] = m[1].split(",").map((x) => parseFloat(x)); }
+    else return c;
+    return `rgba(${r},${g},${b},${a})`;
+  }
   function drawIndexChart(el, d) {
     if (!el) return;
     if (!d.series || !d.series.length) {
@@ -90,6 +100,11 @@
     const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.08 || 1;
     const up = css("--up"), down = css("--down");
     const unit = d.unit || "張";
+    // 走勢線與面積：高於昨收為紅、低於昨收為綠（以線的範圍內昨收所在位置分段上色），面積填到昨收線
+    const pv = price.filter((v) => v != null), pHi = Math.max(...pv), pLo = Math.min(...pv);
+    const split = prev == null ? null : Math.max(0, Math.min(1, pHi === pLo ? (pHi >= prev ? 1 : 0) : (pHi - prev) / (pHi - pLo)));
+    const grad = (a) => ({ type: "linear", x: 0, y: 0, x2: 0, y2: 1, global: false,
+      colorStops: [{ offset: 0, color: up }, { offset: split, color: up }, { offset: split, color: down }, { offset: 1, color: down }].map((s2) => ({ ...s2, color: a ? withAlpha(s2.color, a) : s2.color })) });
     const c = mkChart(el);
     c.setOption({
       animation: false,
@@ -126,7 +141,7 @@
       series: [
         {
           name: "指數", type: "line", data: price, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, connectNulls: false,
-          lineStyle: { width: 2, color: css("--line") }, itemStyle: { color: css("--line") },
+          lineStyle: { width: 2, color: split == null ? css("--line") : grad() }, itemStyle: { color: css("--line") },
           markLine: prev != null || jl ? {
             silent: true, symbol: "none", animation: false,
             data: [
@@ -137,6 +152,16 @@
             ],
           } : undefined,
         },
+        // 面積：以堆疊方式填滿走勢線與昨收線之間（高於昨收紅、低於昨收綠）
+        ...(prev == null ? [] : [
+          ["aU0", "a", price.map((v) => (v == null ? null : Math.min(v, prev))), null],
+          ["aU", "a", price.map((v) => (v == null ? null : Math.max(v - prev, 0))), withAlpha(up, 0.14)],
+          ["aD0", "b", price.map((v) => (v == null ? null : Math.min(v, prev))), null],
+          ["aD", "b", price.map((v) => (v == null ? null : Math.max(prev - v, 0))), withAlpha(down, 0.14)],
+        ].map(([name, stack, data, color]) => ({
+          name, type: "line", stack, data, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, silent: true, z: 1, tooltip: { show: false },
+          lineStyle: { width: 0, opacity: 0 }, areaStyle: color ? { color } : { opacity: 0 }, emphasis: { disabled: true },
+        }))),
         {
           name: "成交", type: "bar", data: vol, xAxisIndex: 1, yAxisIndex: 1, barWidth: "70%",
           itemStyle: { color: (p) => { const i = p.dataIndex; const a = price[i], b = i > 0 ? price[i - 1] ?? prev : prev; return a != null && b != null && a < b ? down : up; } },
