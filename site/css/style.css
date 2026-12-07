@@ -960,9 +960,12 @@ body { background: transparent; }
 
 /* 首頁：資金流向（各產業淨流入／流出） */
 .flow-card { padding: 6px 14px 12px; }
-.flow-row { display: grid; grid-template-columns: 7.5em 1fr 5.6em; align-items: center; gap: 8px; min-height: 34px; border-bottom: 1px solid var(--border); }
+.flow-row { display: grid; grid-template-columns: 7.2em 4.4em 1fr 5.4em; align-items: center; gap: 6px; min-height: 34px; border-bottom: 1px solid var(--border); }
 .flow-row:last-child { border-bottom: 0; }
 .flow-row .fn { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-row .fp { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.flow-head { min-height: 28px; font-size: 12px; color: var(--muted); }
+.flow-row.flow-head .fp, .flow-row.flow-head .fv { font-size: 12px; font-weight: 400; }
 .flow-row .fbar { position: relative; height: 16px; }
 .flow-row .fbar::before { content: ""; position: absolute; left: 50%; top: -9px; bottom: -9px; width: 1px; background: var(--border); }
 .flow-row .fbar i { position: absolute; top: 0; height: 100%; max-width: 50%; border-radius: 2px; }

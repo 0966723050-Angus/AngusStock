@@ -558,6 +558,18 @@
   // 每檔淨流入 = 成交金額 ×（外盤 − 內盤）÷（外盤 + 內盤）：外盤＝以委賣價成交（主動買）、內盤＝以委買價成交（主動賣）；
   // 依產業別加總（億元）。資料取全部上市櫃普通股的 Yahoo 奇摩即時報價（經 Apps Script）
   let flowCache = null;
+  // 上市類股指數漲跌幅（證交所 MIS：t01～t31）；以名稱對應產業別
+  const IDX_CH = Array.from({ length: 31 }, (_, i) => `tse_t${String(i + 1).padStart(2, "0")}.tw`).join("|");
+  const indKey = (s) => String(s || "").replace(/類指數$/, "").replace(/(工業|業)$/, "");
+  async function fetchIndIdx() {
+    const j = await App.live({ t: "mis", ex_ch: IDX_CH });
+    const m = {};
+    for (const r of j.rows || []) {
+      const z = numv(r.z), y = numv(r.y);
+      if (r.n && z != null && y) m[indKey(r.n)] = (z / y - 1) * 100;
+    }
+    return m;
+  }
   async function fetchFlow() {
     const db = await App.loadData("screen");
     const list = Object.entries(db.rows).filter(([, r]) => r.i);
@@ -565,6 +577,7 @@
     const symOf = ([c, r]) => `${c}.${r.m === "otc" ? "TWO" : "TW"}`;
     const groups = [];
     for (let i = 0; i < list.length; i += 250) groups.push(list.slice(i, i + 250));
+    const idxP = fetchIndIdx().catch(() => null);
     const res = await Promise.all(groups.map((g) => App.live({ t: "tw", s: g.map(symOf).join(",") }, 2).catch(() => ({ rows: [] }))));
     const by = new Map(res.flatMap((j) => j.rows || []).map((r) => [r.c, r]));
     const sum = new Map();
@@ -581,8 +594,10 @@
       const t = `${q.d || ""} ${q.t || ""}`.trim();
       if (t > at) at = t;
     }
-    return { rows: [...sum.values()].sort((a, b) => b.net - a.net), at, n, ts: Date.now() };
+    const idx = (await idxP) || (flowCache && flowCache.idx) || {}; // 指數查詢失敗時沿用上一次
+    return { rows: [...sum.values()].sort((a, b) => b.net - a.net), idx, at, n, ts: Date.now() };
   }
+  const pctCell = (p) => p == null ? '<span class="fp muted">--</span>' : `<span class="fp ${cls(p)}">${p > 0 ? "+" : ""}${p.toFixed(2)}%</span>`;
   function flowHtml(f, all) {
     if (!f) return '<div class="empty">資金流向讀取中…</div>';
     if (f.empty) return '<div class="empty">尚無產業別資料，下次資料更新後即可顯示</div>';
@@ -592,13 +607,15 @@
     const max = Math.max(...f.rows.map((r) => Math.abs(r.net))) || 1;
     const day = f.at && f.at.length >= 8 ? `${+f.at.slice(4, 6)}/${+f.at.slice(6, 8)} ${f.at.slice(9, 14)}` : "";
     return `
+      <div class="flow-row flow-head"><span>產業</span><span class="fp">指數漲跌</span><span></span><span class="fv">淨流向</span></div>
       <div class="flow-list">${rows.map((r) => `
         <div class="flow-row" title="成交金額 ${fmt(r.amt)} 億（${r.n} 檔）">
           <span class="fn">${esc(r.name)}</span>
+          ${pctCell((f.idx || {})[indKey(r.name)])}
           <span class="fbar"><i class="${r.net >= 0 ? "up" : "down"}" style="width:${(Math.abs(r.net) / max) * 100}%;${r.net >= 0 ? "left:50%" : "right:50%"}"></i></span>
           <span class="fv ${cls(r.net)}">${sgn(r.net)}億</span>
         </div>`).join("")}</div>
-      <div class="flow-foot"><span class="muted small">${day ? "資料時間 " + day + "｜" : ""}外盤 − 內盤成交金額，依產業別加總</span>
+      <div class="flow-foot"><span class="muted small">${day ? "資料時間 " + day + "｜" : ""}外盤 − 內盤成交金額，依產業別加總｜指數漲跌為上市類股指數</span>
         ${f.rows.length > 10 ? `<button type="button" class="flow-more">${all ? "只看前後 5 名" : `展開全部 ${f.rows.length} 個產業`}</button>` : ""}</div>`;
   }
   function bindFlow(view) {
