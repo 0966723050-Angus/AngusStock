@@ -56,7 +56,7 @@
     const draw = () => {
       view.innerHTML = `
         <div class="section-title"><h2>財經新聞</h2>
-          <span class="watch-meta"><span class="muted small">更新時間 ${esc((d && d.updated) || "--")}</span>
+          <span class="watch-meta"><span class="muted small upd-time">${App.stamp(d && d.updated)}</span>
           <button type="button" class="btn-ghost nw-update">立即更新新聞</button></span></div>
         <div class="seg nw-tabs" role="tablist">
           <button type="button" role="tab" data-tab="headline" aria-pressed="${tab === "headline"}">重要財經新聞${d ? `<small>${d.headline.length}</small>` : ""}</button>

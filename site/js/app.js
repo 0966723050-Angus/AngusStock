@@ -374,11 +374,6 @@
     return r.status === 204 ? null : r.json();
   }
 
-  const elapsed = (t0) => {
-    const s = Math.floor((Date.now() - t0) / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  };
-
   // 等待 since 之後由手動觸發的執行完成
   async function watchRun(cfg, since) {
     const t0 = since;
@@ -387,8 +382,6 @@
       const list = await gh(cfg, `/actions/workflows/${cfg.workflow}/runs?event=workflow_dispatch&per_page=5`);
       run = (list.workflow_runs || []).find((x) => Date.parse(x.created_at) >= since - 60000) || run;
       if (run && run.status === "completed") break;
-      const phase = !run ? "排隊中" : run.status === "in_progress" ? "抓取資料與部署中" : "等待執行";
-      bar(`資料更新中（${phase}）… 已經過 ${elapsed(t0)}，約需 1～3 分鐘`);
       if (Date.now() - t0 > 15 * 60000) throw new Error("更新逾時，請稍後再重新整理");
       await new Promise((r) => setTimeout(r, 8000));
     }
@@ -401,6 +394,13 @@
     if (run.conclusion !== "success") throw new Error("更新失敗（" + run.conclusion + "）");
   }
 
+  // 時間顯示「更新時間：YYYY-MM-DD HH:MM」；更新中由 CSS 在後方加上「（更新中）」並隱藏原本的附註
+  function stamp(t) {
+    const m = String(t || "--").match(/^(.*?\d{1,2}:\d{2})(?::\d{2})?(.*)$/) || [null, String(t || "--"), ""];
+    const esc = (v) => v.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    return `更新時間：${esc(m[1])}<span class="upd-note">${esc(m[2])}</span>`;
+  }
+
   // opts.inputs：傳給 workflow 的參數；opts.resume：續追先前送出的執行
   async function runUpdate(opts = {}) {
     const resumeSince = opts.resume;
@@ -408,6 +408,8 @@
     updating = true;
     const btn = $("#updateBtn");
     btn.disabled = true;
+    document.body.classList.add("updating");
+    bar("");
     try {
       let cfg;
       try { cfg = await loadData("dispatch"); } catch (e) {
@@ -416,7 +418,6 @@
       let since = resumeSince;
       if (!since) {
         since = Date.now();
-        bar("正在送出更新要求…");
         await gh(cfg, `/actions/workflows/${cfg.workflow}/dispatches`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -425,12 +426,9 @@
         try { sessionStorage.setItem(RUN_STORE, String(since)); } catch (e) { /* ignore */ }
       }
       await watchRun(cfg, since);
-      bar("更新完成，重新載入資料…", "ok");
       await new Promise((r) => setTimeout(r, 4000)); // 等待 Pages CDN 生效
       man = null; // 重新取得版本清單
       if (!document.querySelector(".sheet")) await route(); // 編輯視窗開著時不重畫畫面
-      bar("資料已更新完成", "ok");
-      setTimeout(() => bar(""), 4000);
       return true;
     } catch (e) {
       bar(e.message || String(e), "err");
@@ -440,6 +438,7 @@
       try { sessionStorage.removeItem(RUN_STORE); } catch (e) { /* ignore */ }
       updating = false;
       btn.disabled = false;
+      document.body.classList.remove("updating");
     }
   }
 
@@ -583,7 +582,7 @@
   }
 
   window.App = {
-    start, register, upcoming: upcomingItem, loadData, encryptJSON, decryptJSON, repoRead, repoWrite, live, twQuotes, liveSave, liveLoad, hasLive: async () => !!(await liveCfg()), taipei, marketOpen, toast, bar,
+    start, register, upcoming: upcomingItem, loadData, encryptJSON, decryptJSON, repoRead, repoWrite, live, twQuotes, liveSave, liveLoad, hasLive: async () => !!(await liveCfg()), taipei, marketOpen, toast, bar, stamp,
     runUpdate, isUpdating: () => updating,
     setAction: (el) => { const a = $("#pageAction"); a.innerHTML = ""; if (el) a.appendChild(el); }, setUpdated: (t) => { $("#drawerUpdated").textContent = t ? "資料更新：" + t : ""; } };
 })();

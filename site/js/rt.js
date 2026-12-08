@@ -134,7 +134,7 @@
       const range = dt && split && split.last ? `｜午盤量區間 11:41～${split.last < "13:20" ? split.last : "13:20"}` : "";
       view.innerHTML = `
         <div class="section-title"><h2>即時選股</h2>
-          <span class="watch-meta"><span class="muted small">${base ? `報價時間 ${esc(base.at)}｜${base.rows.length} 檔${esc(range)}` : ""}</span>
+          <span class="watch-meta"><span class="muted small${base ? " upd-time" : ""}">${base ? `報價時間 ${esc(base.at)}｜${base.rows.length} 檔${esc(range)}` : ""}</span>
           <button type="button" class="btn-ghost rt-go"${busy ? " disabled" : ""}>立即查詢</button></span></div>
         <div class="seg rt-tabs" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-pressed="${t.id === tabId}">${t.t}</button>`).join("")}</div>
         ${dt ? `<div class="rt-opt"><label>今日量 ≥ <input type="number" class="rt-min" inputmode="numeric" min="0" step="100" value="${minVol}"> 張</label>

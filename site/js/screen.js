@@ -164,7 +164,7 @@
       <div class="scr-status card">
         <div>
           <b>資料庫</b>　今天 ${md(db.today)}${db.provisional ? "（盤後暫定）" : ""}／昨天 ${md(db.yesterday)}
-          <small>上市櫃一般股票 ${Object.keys(db.rows).length} 檔（不含 ETF、存託憑證）｜更新時間 ${esc(db.updated)}</small>
+          <small>上市櫃一般股票 ${Object.keys(db.rows).length} 檔（不含 ETF、存託憑證）｜<span class="upd-time">${App.stamp(db.updated)}</span></small>
         </div>
         <button type="button" class="btn-primary scr-update">立即更新資料庫</button>
       </div>

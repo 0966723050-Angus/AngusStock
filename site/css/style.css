@@ -974,3 +974,9 @@ body { background: transparent; }
 .flow-row .fv { text-align: right; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
 .flow-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .flow-more { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+
+/* 資料更新中：時間後方標示（更新中），雲端按鈕閃動（沒有時間列的頁面也看得出來） */
+body.updating .upd-time::after { content: "（更新中）"; }
+body.updating .upd-note { display: none; }
+body.updating #updateBtn svg { animation: upd-blink 1.2s ease-in-out infinite; }
+@keyframes upd-blink { 50% { opacity: .25; } }

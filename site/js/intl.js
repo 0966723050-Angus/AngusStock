@@ -54,7 +54,7 @@
   function renderTable(view, syncing) {
     view.innerHTML = `
       <div class="section-title"><h2>國際股市行情</h2>
-        <span class="watch-meta"><span class="muted small">更新時間 ${esc(data.updated || "--")}${syncing ? "｜<b>清單同步中</b>" : ""}</span>
+        <span class="watch-meta"><span class="muted small upd-time">${App.stamp(data.updated)}${syncing ? "｜<b>清單同步中</b>" : ""}</span>
         <button type="button" class="btn-ghost intl-update">立即更新行情</button></span></div>
       <article class="card">
         <div class="tbl-wrap watch-scroll">
@@ -86,7 +86,7 @@
   function paint(view) {
     const tb = view.querySelector(".watch-tbl tbody"), meta = view.querySelector(".watch-meta .muted");
     if (tb && items.length) tb.innerHTML = items.map(row).join("");
-    if (meta) meta.textContent = "更新時間 " + (data.updated || "--");
+    if (meta) meta.innerHTML = App.stamp(data.updated);
   }
   let busy = false;
   async function refreshLive(view, manual) {

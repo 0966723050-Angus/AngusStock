@@ -551,7 +551,7 @@
       drawIndexChart(view.querySelector(`[data-chart="${title}"]`), d[key]);
     }
     const t = view.querySelector(".idx-updated");
-    if (t) t.textContent = "更新時間 " + (d.updated || "--");
+    if (t) t.innerHTML = App.stamp(d.updated);
   }
 
   // ------------------------------------------------------------ 資金流向（各產業淨流入／流出）
@@ -654,7 +654,7 @@
     }
     App.setUpdated(d.updated);
     view.innerHTML = `
-      <div class="section-title"><h2>大盤指數</h2><span class="muted small idx-updated">更新時間 ${d.updated || "--"}</span></div>
+      <div class="section-title"><h2>大盤指數</h2><span class="muted small idx-updated upd-time">${App.stamp(d.updated)}</span></div>
       <div class="grid-2 stack">
         ${indexCard("加權指數", d.tse)}
         ${indexCard("櫃買指數", d.otc)}
