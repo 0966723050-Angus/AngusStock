@@ -428,7 +428,7 @@
       bar("更新完成，重新載入資料…", "ok");
       await new Promise((r) => setTimeout(r, 4000)); // 等待 Pages CDN 生效
       man = null; // 重新取得版本清單
-      await route();
+      if (!document.querySelector(".sheet")) await route(); // 編輯視窗開著時不重畫畫面
       bar("資料已更新完成", "ok");
       setTimeout(() => bar(""), 4000);
       return true;
@@ -440,6 +440,20 @@
       try { sessionStorage.removeItem(RUN_STORE); } catch (e) { /* ignore */ }
       updating = false;
       btn.disabled = false;
+    }
+  }
+
+  // 開啟 App 時自動執行「立即更新」（不詢問）；10 分鐘內只觸發一次，避免重複開啟時一直排程
+  const AUTO_STORE = "angus.autoUpdate";
+  const AUTO_GAP = 10 * 60000;
+  async function autoUpdate() {
+    if (updating || !dataKey || navigator.onLine === false) return;
+    try {
+      if (Date.now() - Number(localStorage.getItem(AUTO_STORE) || 0) < AUTO_GAP) return;
+      localStorage.setItem(AUTO_STORE, String(Date.now()));
+    } catch (e) { /* ignore */ }
+    if (!(await runUpdate())) {
+      try { localStorage.removeItem(AUTO_STORE); } catch (e) { /* ignore */ } // 失敗：下次開啟再試
     }
   }
 
@@ -463,6 +477,7 @@
     let pending = null;
     try { pending = sessionStorage.getItem(RUN_STORE); } catch (e) { /* ignore */ }
     if (pending) runUpdate({ resume: Number(pending) });
+    else autoUpdate();
   }
 
   async function onLogin(e) {
@@ -545,7 +560,7 @@
         showLock();
         return;
       }
-      if (away > 180000) reload();
+      if (away > 180000) { reload(); autoUpdate(); }
     });
     window.addEventListener("pageshow", (e) => { if (e.persisted) reload(); });
 

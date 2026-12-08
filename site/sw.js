@@ -1,10 +1,10 @@
 /* Service Worker：App 殼層快取優先，資料一律走網路 */
-const CACHE = "angus-stock-v106";
+const CACHE = "angus-stock-v107";
 const SHELL = [
   "./",
   "index.html",
   "css/style.css?v=72",
-  "js/app.js?v=20",
+  "js/app.js?v=21",
   "js/idxk.js?v=39",
   "js/home.js?v=46",
   "js/watch.js?v=37",
