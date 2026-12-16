@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import update_data as u  # noqa: E402
+import ta_score  # noqa: E402
 
 MARKET = u.ROOT / "cache" / "market"
 SCREEN_FILE = u.ROOT / "site" / "data" / "screen.enc.json"
@@ -251,6 +252,9 @@ def build(key):
         month = [r for r in rows if r[0].startswith(ym)]
         mo = [month[-1][4], max(r[2] for r in month), min(r[3] for r in month)] if month else None
         db_rows[code] = {"n": names[code][0], "m": names[code][1], "t": t, "y": y, "mo": mo}
+        sc = ta_score.states([r[2] for r in rows], [r[3] for r in rows], [r[4] for r in rows], [r[5] or 0 for r in rows])
+        if sc:  # 綜合評分用:11 項指標原始分數(校準與權重在網頁端 score.js)
+            db_rows[code]["sc"] = sc
         if (fund.get(code) or {}).get("industry"):
             db_rows[code]["i"] = fund[code]["industry"]
     db = {

@@ -492,19 +492,20 @@
       </table>`;
   }
 
-  // ------------------------------------------------------------ 綜合評分卡(算法與回測見 js/score.js)
+  // ------------------------------------------------------------ 綜合評分卡(算法與回測見 js/score.js;勾選的指標與權重存於 localStorage "angus.ta.score")
   function scoreCard(t) {
     const r = window.TAScore && TAScore.compute(t.d.map((d, i) => [d, t.o[i], t.h[i], t.l[i], t.c[i], t.v[i]]));
-    const head = '<div class="chart-title"><span class="tag t1">綜合評分</span></div>';
+    const head = '<div class="chart-title"><span class="tag t1">綜合評分</span><button type="button" class="fib-btn fib-gear ts-gear" aria-label="綜合評分設定" title="勾選指標與權重">⚙</button></div>';
     if (!r) return `<article class="card ta-score">${head}<p class="muted small">資料不足（需至少 ${window.TAScore ? TAScore.MIN_BARS : 61} 根 K 棒）。</p></article>`;
-    const tot = r.total, lab = tot >= 6 ? "強多" : tot >= 2 ? "偏多" : tot > -2 ? "中性" : tot > -6 ? "偏空" : "強空", sg = tot > 0 ? "up" : tot < 0 ? "down" : "";
+    const tot = r.total, lab = TAScore.label(tot), sg = tot > 0 ? "up" : tot < 0 ? "down" : "";
     const f1 = (v) => (v > 0 ? "+" : "") + v.toFixed(1);
+    const used = r.items.filter((x) => x.on).length;
     return `<article class="card ta-score">${head}
-      <div class="ts-total"><b class="${sg}">${f1(tot)}</b><span class="${sg}">${lab}</span><span class="muted small">範圍 −10～+10（以${{ d: "最新日", w: "本週", m: "本月" }[t.per]}計）</span></div>
+      <div class="ts-total"><b class="${sg}">${tot == null ? "—" : f1(tot)}</b><span class="${sg}">${lab}</span><span class="muted small">範圍 −10～+10（以${{ d: "最新日", w: "本週", m: "本月" }[t.per]}計；採用 ${used}／${r.items.length} 項指標）</span></div>
       <table class="ta-tbl ts-tbl"><thead><tr><th>指標</th><th>狀態</th><th>分數</th><th>權重</th></tr></thead><tbody>
-        ${r.items.map((x) => `<tr><th>${esc(x.name)}</th><td>${x.state > 0 ? "+" : ""}${x.state}</td><td class="${x.score > 0 ? "up" : x.score < 0 ? "down" : ""}">${f1(x.score)}</td><td>${x.w}</td></tr>`).join("")}
+        ${r.items.map((x) => `<tr class="${x.on ? "" : "ts-off"}"><th>${esc(x.name)}</th><td>${x.state > 0 ? "+" : ""}${x.state}</td><td class="${x.score > 0 ? "up" : x.score < 0 ? "down" : ""}">${f1(x.score)}</td><td>${x.on ? x.w : "不採用"}</td></tr>`).join("")}
       </tbody></table>
-      <p class="muted small">狀態＝依各指標多空定義的原始分數；分數＝依一年回測（隔日）校準後的分數；總分＝分數依權重加權平均。回測只涵蓋近一年台股日 K，隔日有效、5～10 日不穩，僅供參考，非買賣建議。乖離率依回測改為「過熱偏多」；週／月 K 未經回測。</p>
+      <p class="muted small">狀態＝依各指標多空定義的原始分數；分數＝依一年回測（隔日）校準後的分數；總分＝分數依權重加權平均（⚙ 可勾選指標、調整權重）。判讀：≥+6 強多、+2～+6 偏多、−2～+2 中性、−6～−2 偏空、≤−6 強空。回測只涵蓋近一年台股日 K，隔日有效、5～10 日不穩，僅供參考，非買賣建議。乖離率依回測改為「過熱偏多」；週／月 K 未經回測。</p>
     </article>`;
   }
 
@@ -860,6 +861,11 @@
         }
       });
     });
+    const bindScore = () => view.querySelector(".ts-gear").addEventListener("click", () => TAScore.openSettings(() => {
+      view.querySelector(".ta-score").outerHTML = scoreCard(t);
+      bindScore();
+    }));
+    bindScore();
     view.querySelector("#taStock").addEventListener("change", (e) => { location.hash = `#/tech?code=${encodeURIComponent(e.target.value)}`; });
     const redrawK = () => {
       const cur = charts[0].getOption().dataZoom[0];

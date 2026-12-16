@@ -117,15 +117,74 @@
     return out;
   }
 
-  // rows: [日期, 開, 高, 低, 收, 量, ...];回傳 { items: [{ name, state, score, w }], total } 或 null
-  function compute(rows) {
-    const st = states(rows.map((r) => r[2]), rows.map((r) => r[3]), rows.map((r) => r[4]), rows.map((r) => r[5] || 0));
-    if (!st || st.some((x) => x == null || Number.isNaN(x))) return null;
-    const items = st.map((s, q) => ({ name: NAMES[q], state: s, score: CAL[q][String(s)] ?? 0, w: WEIGHT[q] }));
-    const sw = WEIGHT.reduce((a, b) => a + b, 0);
-    return { items, total: items.reduce((a, x) => a + x.score * x.w, 0) / sw };
+  // ---- 使用者設定(勾選使用的指標與權重):localStorage "angus.ta.score" = { on: {指標: bool}, w: {指標: 權重} }
+  const KEY = "angus.ta.score";
+  function loadCfg() {
+    let v = {};
+    try { v = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { /* ignore */ }
+    return {
+      on: NAMES.map((n) => !v.on || v.on[n] !== false),
+      w: NAMES.map((n, i) => (v.w && Number.isFinite(+v.w[n]) && +v.w[n] >= 0 ? +v.w[n] : WEIGHT[i])),
+    };
+  }
+  function saveCfg(cfg) {
+    const v = { on: {}, w: {} };
+    NAMES.forEach((n, i) => { v.on[n] = cfg.on[i]; v.w[n] = cfg.w[i]; });
+    try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* ignore */ }
+  }
+  const label = (t) => (t == null ? "—" : t >= 6 ? "強多" : t >= 2 ? "偏多" : t > -2 ? "中性" : t > -6 ? "偏空" : "強空");
+
+  // st: 11 項原始分數;回傳 { items: [{ name, state, score, w, on }], total }(未勾選或權重全為 0 時 total 為 null)
+  function fromStates(st, cfg) {
+    if (!st || st.length !== NAMES.length || st.some((x) => x == null || Number.isNaN(x))) return null;
+    cfg = cfg || loadCfg();
+    const items = st.map((s, q) => ({ name: NAMES[q], state: s, score: CAL[q][String(s)] ?? 0, w: cfg.w[q], on: cfg.on[q] }));
+    const use = items.filter((x) => x.on), sw = use.reduce((a, x) => a + x.w, 0);
+    return { items, total: sw > 0 ? use.reduce((a, x) => a + x.score * x.w, 0) / sw : null };
+  }
+  // rows: [日期, 開, 高, 低, 收, 量, ...];資料不足回傳 null
+  function compute(rows, cfg) {
+    return fromStates(states(rows.map((r) => r[2]), rows.map((r) => r[3]), rows.map((r) => r[4]), rows.map((r) => r[5] || 0)), cfg);
   }
 
-  const api = { compute, states, NAMES, WEIGHT, CAL, MIN_BARS };
+  // 設定畫面:勾選指標、調整權重;儲存後呼叫 onSave
+  function openSettings(onSave) {
+    const cfg = loadCfg(), el = document.createElement("div");
+    el.className = "sheet";
+    el.innerHTML = `
+      <header class="sheet-head">
+        <button type="button" class="sheet-btn" data-act="cancel">取消</button>
+        <h2>綜合評分設定</h2>
+        <button type="button" class="sheet-btn strong" data-act="save">儲存</button>
+      </header>
+      <div class="sheet-body"><form class="lg-form ts-form" autocomplete="off">
+        <p class="muted small">勾選要納入綜合評分的指標，並設定權重（0～10，可用小數）。總分 ＝ 各指標分數依權重加權平均，只計算有勾選的指標。</p>
+        ${NAMES.map((n, i) => `<div class="ts-row"><label class="ts-on"><input type="checkbox" name="on${i}" ${cfg.on[i] ? "checked" : ""}> ${n}</label>
+          <label class="ts-w">權重 <input name="w${i}" type="number" inputmode="decimal" step="0.1" min="0" max="10" value="${cfg.w[i]}"></label></div>`).join("")}
+        <button type="button" class="btn-ghost" data-act="reset">恢復預設（回測建議權重、全部勾選）</button>
+      </form></div>`;
+    document.body.appendChild(el);
+    document.body.classList.add("no-scroll");
+    const close = () => { el.remove(); if (!document.querySelector(".sheet")) document.body.classList.remove("no-scroll"); };
+    el.addEventListener("click", (ev) => {
+      const a = ev.target.closest("[data-act]")?.dataset.act;
+      if (a === "cancel") close();
+      if (a === "reset") NAMES.forEach((n, i) => { el.querySelector(`[name=on${i}]`).checked = true; el.querySelector(`[name=w${i}]`).value = WEIGHT[i]; });
+      if (a === "save") {
+        const next = { on: [], w: [] };
+        for (let i = 0; i < NAMES.length; i++) {
+          const w = Number(el.querySelector(`[name=w${i}]`).value);
+          if (!Number.isFinite(w) || w < 0 || w > 10) { App.toast(`「${NAMES[i]}」權重請輸入 0～10 的數字`); return; }
+          next.on.push(el.querySelector(`[name=on${i}]`).checked); next.w.push(w);
+        }
+        if (!next.on.some((x, i) => x && next.w[i] > 0)) { App.toast("至少要勾選一項權重大於 0 的指標"); return; }
+        saveCfg(next);
+        close();
+        if (onSave) onSave();
+      }
+    });
+  }
+
+  const api = { compute, fromStates, states, loadCfg, saveCfg, openSettings, label, NAMES, WEIGHT, CAL, MIN_BARS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TAScore = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -17,6 +17,19 @@
   const bias = (a, f) => ((a.p - a[f]) / a[f]) * 100;
   const monthKey = (mo) => (mo ? (mo[1] + mo[2]) / 2 : null); // 月關鍵價 =（月最高 + 月最低）÷ 2
 
+  // 綜合評分(js/score.js):資料庫存各股 11 項原始分數 sc,依使用者設定(勾選指標與權重)即時算總分;每次篩選前重設
+  let scoreCfg = null, scoreMemo = null;
+  const totalOf = (r) => {
+    if (!r.sc || !window.TAScore) return null;
+    if (!scoreMemo.has(r)) { const x = TAScore.fromStates(r.sc, scoreCfg); scoreMemo.set(r, x ? x.total : null); }
+    return scoreMemo.get(r);
+  };
+  const sgn = (v) => (v > 0 ? "+" : "") + v.toFixed(1);
+  const SCORE_ITEMS = [["強多", "≥ +6"], ["偏多", "+2 ～ +6"], ["中性", "−2 ～ +2"], ["偏空", "−6 ～ −2"], ["強空", "≤ −6"]].map(([name, rng]) => ({
+    id: `score_${name}`, label: name, note: `綜合評分 ${rng}（範圍 −10～+10）`,
+    test: (t, y, r) => { const v = totalOf(r); return v != null && TAScore.label(v) === name; },
+    show: (t, y, r) => `${sgn(totalOf(r))}（${name}）`, sort: (t, y, r) => (name === "偏空" || name === "強空" ? -totalOf(r) : totalOf(r)) }));
+
   // 條件：test(t 今天, y 昨天, row) → 是否符合；show → 表格顯示值；sort → 排序用數值
   const GROUPS = [
     { title: "KD", items: [
@@ -101,6 +114,7 @@
         test: (t, y, r) => ok(t.p, monthKey(r.mo)) && t.p > monthKey(r.mo), show: (t, y, r) => `${fmt(t.p)}／${fmt(monthKey(r.mo))}`, sort: (t, y, r) => t.p / monthKey(r.mo) },
     ] },
   ];
+  GROUPS.push({ title: "綜合評分", gear: true, items: SCORE_ITEMS });
   const ALL = GROUPS.flatMap((g) => g.items);
 
   const obj = (arr) => (arr ? Object.fromEntries(Object.entries(F).map(([k, i]) => [k, arr[i]])) : {});
@@ -112,6 +126,7 @@
   function results(sel, mode) {
     const conds = ALL.filter((c) => sel.includes(c.id));
     if (!conds.length) return { conds, rows: [] };
+    scoreCfg = window.TAScore ? TAScore.loadCfg() : null; scoreMemo = new WeakMap();
     const rows = [];
     for (const [code, r] of Object.entries(db.rows)) {
       const t = obj(r.t), y = obj(r.y);
@@ -177,7 +192,7 @@
         </div>
         <div class="scr-groups">
           ${GROUPS.map((g) => `
-            <fieldset class="scr-group"><legend>${esc(g.title)}</legend>
+            <fieldset class="scr-group"><legend>${esc(g.title)}${g.gear ? '<button type="button" class="fib-btn fib-gear ts-gear" aria-label="綜合評分設定" title="勾選指標與權重">⚙</button>' : ""}</legend>
               ${g.items.map((c) => `<label class="scr-item" title="${esc(c.note)}"><input type="checkbox" value="${c.id}" ${sel.includes(c.id) ? "checked" : ""}>
                 <span>${esc(c.label)}<small>${esc(c.note)}</small></span></label>`).join("")}
             </fieldset>`).join("")}
@@ -185,7 +200,7 @@
         <button type="button" class="btn-primary scr-go" hidden>查看結果</button>
       </article>
       <div id="scrResult"></div>
-      <p class="muted small note">資料庫每日 13:40（盤後暫定）與 22:00（官方收盤）自動更新，也可按上方「立即更新資料庫」或頁首 ☁ 按鈕手動更新。指標公式與技術分析頁相同：KD 9 日、RSI 6／12 日、MACD 12／26／9、布林 20 日 ±2 標準差。</p>`;
+      <p class="muted small note">資料庫每日 13:40（盤後暫定）與 22:00（官方收盤）自動更新，也可按上方「立即更新資料庫」或頁首 ☁ 按鈕手動更新。指標公式與技術分析頁相同：KD 9 日、RSI 6／12 日、MACD 12／26／9、布林 20 日 ±2 標準差。綜合評分為 11 項指標加權平均（−10～+10，依一年回測校準；⚙ 可勾選指標與調整權重，與技術分析頁共用設定），僅供參考。</p>`;
 
     view.querySelector(".scr-groups").addEventListener("change", () => {
       const s = [...view.querySelectorAll(".scr-item input:checked")].map((i) => i.value);
@@ -198,6 +213,7 @@
       try { localStorage.setItem(MODE_KEY, e.target.value); } catch (err) { /* ignore */ }
       renderResults(view);
     });
+    view.querySelector(".ts-gear").addEventListener("click", () => TAScore.openSettings(() => renderResults(view)));
     view.querySelector(".scr-clear").addEventListener("click", () => {
       view.querySelectorAll(".scr-item input").forEach((i) => { i.checked = false; });
       try { localStorage.setItem(SEL_KEY, "[]"); } catch (e) { /* ignore */ }

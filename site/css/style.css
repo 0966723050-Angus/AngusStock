@@ -987,3 +987,12 @@ body.updating #updateBtn svg { animation: upd-blink 1.2s ease-in-out infinite; }
 .ts-total b { font-size: 30px; line-height: 1; } .ts-total span:nth-of-type(1) { font-size: 16px; font-weight: 700; }
 .ts-tbl td, .ts-tbl thead th { text-align: center; }
 .ts-tbl td.up { color: var(--up); } .ts-tbl td.down { color: var(--down); }
+.ta-score .chart-title { display: flex; align-items: center; justify-content: space-between; }
+.ts-tbl tr.ts-off th, .ts-tbl tr.ts-off td { opacity: .4; }
+.lg-form.ts-form .ts-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.lg-form.ts-form label { flex-direction: row; align-items: center; }
+.lg-form.ts-form .ts-on { flex: 1; gap: 10px; font-weight: 600; color: var(--text); }
+.lg-form.ts-form .ts-w { gap: 6px; white-space: nowrap; }
+.lg-form.ts-form .ts-w input { width: 76px; }
+.lg-form.ts-form input[type=checkbox] { width: 20px; height: 20px; padding: 0; }
+.scr-group legend .ts-gear { margin-left: 6px; vertical-align: middle; }
