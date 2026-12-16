@@ -492,6 +492,22 @@
       </table>`;
   }
 
+  // ------------------------------------------------------------ 綜合評分卡(算法與回測見 js/score.js)
+  function scoreCard(t) {
+    const r = window.TAScore && TAScore.compute(t.d.map((d, i) => [d, t.o[i], t.h[i], t.l[i], t.c[i], t.v[i]]));
+    const head = '<div class="chart-title"><span class="tag t1">綜合評分</span></div>';
+    if (!r) return `<article class="card ta-score">${head}<p class="muted small">資料不足（需至少 ${window.TAScore ? TAScore.MIN_BARS : 61} 根 K 棒）。</p></article>`;
+    const tot = r.total, lab = tot >= 6 ? "強多" : tot >= 2 ? "偏多" : tot > -2 ? "中性" : tot > -6 ? "偏空" : "強空", sg = tot > 0 ? "up" : tot < 0 ? "down" : "";
+    const f1 = (v) => (v > 0 ? "+" : "") + v.toFixed(1);
+    return `<article class="card ta-score">${head}
+      <div class="ts-total"><b class="${sg}">${f1(tot)}</b><span class="${sg}">${lab}</span><span class="muted small">範圍 −10～+10（以${{ d: "最新日", w: "本週", m: "本月" }[t.per]}計）</span></div>
+      <table class="ta-tbl ts-tbl"><thead><tr><th>指標</th><th>狀態</th><th>分數</th><th>權重</th></tr></thead><tbody>
+        ${r.items.map((x) => `<tr><th>${esc(x.name)}</th><td>${x.state > 0 ? "+" : ""}${x.state}</td><td class="${x.score > 0 ? "up" : x.score < 0 ? "down" : ""}">${f1(x.score)}</td><td>${x.w}</td></tr>`).join("")}
+      </tbody></table>
+      <p class="muted small">狀態＝依各指標多空定義的原始分數；分數＝依一年回測（隔日）校準後的分數；總分＝分數依權重加權平均。回測只涵蓋近一年台股日 K，隔日有效、5～10 日不穩，僅供參考，非買賣建議。乖離率依回測改為「過熱偏多」；週／月 K 未經回測。</p>
+    </article>`;
+  }
+
   // ------------------------------------------------------------ 頁面
   // K 線圖左上名稱：名稱較長時在括號或「-」處分成兩行（例：台指期近月／(日盤)），避免擠壓右側按鈕
   function badgeName(name) {
@@ -613,6 +629,7 @@
             (x.key === "vp" ? '<button type="button" class="vp-gear" aria-label="成交量分佈參數設定">⚙ 設定</button>' : "")).join("")}</div>
         </article>
       </div>
+      ${scoreCard(t)}
       <div class="ta-subs">
         ${[["MACD", "taMacd", "macd"], ["KD", "taKd", "kd"], ["J", "taJ"], ["RSI", "taRsi", "rsi"], ["DMA", "taDma", "dma"], ["E-Ray Index", "taEray", "eray"]].map(([n, id, k]) => `
           <article class="card"><div class="chart-title"><span class="tag t1">${n}</span>${k ? `<button type="button" class="fib-btn fib-gear ind-gear" data-ind="${k}" aria-label="${n} 參數設定" title="參數設定">⚙</button>` : ""}</div><div class="ta-info" data-id="${id}"></div><div class="chart ta-sub" id="${id}"></div></article>`).join("")}

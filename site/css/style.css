@@ -980,3 +980,10 @@ body.updating .upd-time::after { content: "（更新中）"; }
 body.updating .upd-note { display: none; }
 body.updating #updateBtn svg { animation: upd-blink 1.2s ease-in-out infinite; }
 @keyframes upd-blink { 50% { opacity: .25; } }
+
+/* 技術分析:綜合評分卡 */
+.ta-score { margin-bottom: 16px; }
+.ts-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 4px 0 8px; }
+.ts-total b { font-size: 30px; line-height: 1; } .ts-total span:nth-of-type(1) { font-size: 16px; font-weight: 700; }
+.ts-tbl td, .ts-tbl thead th { text-align: center; }
+.ts-tbl td.up { color: var(--up); } .ts-tbl td.down { color: var(--down); }
