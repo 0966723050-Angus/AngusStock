@@ -431,7 +431,7 @@
     }).join("");
   }
   function macdMarks(t, P) {
-    const { dif, sig, hist: h } = t.macd, out = [];
+    const { dif, sig } = t.macd, out = [];
     const dot = (i, color) => ({ coord: [i, dif[i]], symbol: "circle", symbolSize: 8, itemStyle: { color } });
     const star = (i, color) => ({ coord: [i, dif[i]], symbol: "path://M50 0 L61 35 L98 35 L68 57 L79 91 L50 70 L21 91 L32 57 L2 35 L39 35 Z",
       symbolSize: 12, itemStyle: { color } });
@@ -440,13 +440,6 @@
       else if (dif[i - 1] >= sig[i - 1] && dif[i] < sig[i]) out.push(dot(i, P.down));
       if (dif[i - 1] <= 0 && dif[i] > 0) out.push(star(i, P.up));
       else if (dif[i - 1] >= 0 && dif[i] < 0) out.push(star(i, P.down));
-    }
-    // 縮頭／收腳：柱狀體連續變長後第一根縮短，箭頭標在該柱外側
-    const arrow = (i, down) => ({ coord: [i, h[i]], symbol: "arrow", symbolSize: 8, symbolRotate: down ? 180 : 0,
-      symbolOffset: [0, down ? -7 : 7], itemStyle: { color: down ? P.up : P.down } });
-    for (let i = 2; i < h.length; i++) {
-      if (h[i] > 0 && h[i] < h[i - 1] && h[i - 1] >= h[i - 2]) out.push(arrow(i, true));
-      else if (h[i] < 0 && h[i] > h[i - 1] && h[i - 1] <= h[i - 2]) out.push(arrow(i, false));
     }
     return out;
   }
@@ -646,7 +639,7 @@
           <button type="button" class="fib-btn fib-gear bias-gear" aria-label="乖離率範圍設定" title="正負範圍設定">⚙</button></span></div>
           <div class="ta-info" data-id="taBias"></div><div class="chart ta-sub" id="taBias"></div></article>
       </div>
-      <p class="muted small note">K 線可切換日K／週K／月K（週 K 以週一起算，各根日期為該期最後交易日；所有指標依所選週期計算，52 週最高／最低一律以日 K 計算）。日 K 預設顯示近 3 個月（手機）／半年（電腦）；點選圖表可在上方資訊列查看該日數值，可用 ＋／－ 或下方拖曳條調整區間（所有圖表同步）。布林 20 日 ±2 標準差；MACD 紅色向下箭頭＝縮頭（零軸上柱狀體開始縮短）、綠色向上箭頭＝收腳（零軸下柱狀體開始縮短）；MACD、KD、RSI、DMA、E-Ray 可按各圖右上 ⚙ 設定參數（預設 MACD 12／26／9、KD 9／3／3（RSV 天數／K 平滑／D 平滑，上下限 80／20）、RSI 6／12 日（上下限 70／30）、DMA 為 SMA20 向後位移 5 日、AMA 5 日平均、E-Ray EMA13）；AMA = 收盤 − DMA；E-Ray 為 Elder Ray（最高／最低價 − EMA）；乖離率 =（收盤 − 均線）÷ 均線 × 100%，可選 5／20／50 均線，虛線為設定的正負範圍。</p>`;
+      <p class="muted small note">K 線可切換日K／週K／月K（週 K 以週一起算，各根日期為該期最後交易日；所有指標依所選週期計算，52 週最高／最低一律以日 K 計算）。日 K 預設顯示近 3 個月（手機）／半年（電腦）；點選圖表可在上方資訊列查看該日數值，可用 ＋／－ 或下方拖曳條調整區間（所有圖表同步）。布林 20 日 ±2 標準差；MACD、KD、RSI、DMA、E-Ray 可按各圖右上 ⚙ 設定參數（預設 MACD 12／26／9、KD 9／3／3（RSV 天數／K 平滑／D 平滑，上下限 80／20）、RSI 6／12 日（上下限 70／30）、DMA 為 SMA20 向後位移 5 日、AMA 5 日平均、E-Ray EMA13）；AMA = 收盤 − DMA；E-Ray 為 Elder Ray（最高／最低價 − EMA）；乖離率 =（收盤 − 均線）÷ 均線 × 100%，可選 5／20／50 均線，虛線為設定的正負範圍。</p>`;
 
     const kEl = view.querySelector("#taK");
     // 斐波那契：mode 0＝一般、1＝等待點選起點、2＝等待點選終點

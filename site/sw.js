@@ -1,5 +1,5 @@
 /* Service Worker：App 殼層快取優先，資料一律走網路 */
-const CACHE = "angus-stock-v111";
+const CACHE = "angus-stock-v112";
 const SHELL = [
   "./",
   "index.html",
@@ -13,7 +13,7 @@ const SHELL = [
   "js/stock.js?v=34",
   "js/vprofile.js?v=22",
   "js/score.js?v=2",
-  "js/tech.js?v=45",
+  "js/tech.js?v=46",
   "js/screen.js?v=32",
   "js/rt.js?v=5",
   "js/ledger.js?v=14",
